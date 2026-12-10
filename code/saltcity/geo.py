@@ -53,8 +53,18 @@ def points_in_zips(frame: pd.DataFrame, lat: str, lon: str,
     - Return its `zip` column, re-indexed to `frame.index` (`.reindex(frame.index)`)
       so the missing rows come back as NaN.
     """
-    # TODO: your code here
-    pass
+    frame = frame.dropna(subset=[lat, lon])
+    points = gpd.GeoDataFrame(frame, geometry=gpd.points_from_xy(frame[lon], frame[lat]), crs=LATLON_CRS)
+    joined = gpd.sjoin(points, zips[["zip", "geometry"]], how="left", predicate="within")
+
+    # A point inside two overlapping ZIP polygons comes back twice. Keep the first match
+    # and report how many points were affected, so you can check the ZIP file.
+    duplicated = joined.index.duplicated(keep="first")
+    if duplicated.any():
+        print(f"WARNING: {duplicated.sum()} points matched more than one ZIP; keeping the first")
+        joined = joined[~duplicated]
+
+    return joined["zip"].reindex(frame.index)
 
 
 def add_zips(customers: pd.DataFrame, zips: gpd.GeoDataFrame) -> pd.DataFrame:
@@ -69,8 +79,10 @@ def add_zips(customers: pd.DataFrame, zips: gpd.GeoDataFrame) -> pd.DataFrame:
     - `home_zip` <- points_in_zips(the copy, "home_lat", "home_lon", zips);
       `work_zip` the same with the work columns.
     """
-    # TODO: your code here
-    pass
+    customers_copy = customers.copy()
+    customers_copy["home_zip"] = points_in_zips(customers_copy, "home_lat", "home_lon", zips)
+    customers_copy["work_zip"] = points_in_zips(customers_copy, "work_lat", "work_lon", zips)
+    return customers_copy
 
 
 def zip_centers(zips: gpd.GeoDataFrame) -> pd.DataFrame:
@@ -83,5 +95,11 @@ def zip_centers(zips: gpd.GeoDataFrame) -> pd.DataFrame:
     - `.to_crs(LATLON_CRS)` — back to latitude/longitude;
     - build the DataFrame from `zips["zip"]`, the points' `.y` (lat) and `.x` (lon).
     """
-    # TODO: your code here
-    pass
+    zips_meters = zips.to_crs(METERS_CRS)
+    centroids_meters = zips_meters.centroid
+    centroids_latlon = centroids_meters.to_crs(LATLON_CRS)
+    return pd.DataFrame({
+        "zip": zips["zip"],
+        "lat": centroids_latlon.y,
+        "lon": centroids_latlon.x
+    })

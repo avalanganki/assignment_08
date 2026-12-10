@@ -39,7 +39,9 @@ from .settings import (  # noqa: F401  (OTHER: the baseline never uses it — ye
 WORK_STARTS_BY = 10.0     # hour: weekday visits before this are the commute in
 WORK_ENDS_BY = 15.5       # hour: weekday visits before this are during work
 EVENING_ENDS_BY = 19.5    # hour: weekday visits before this are the commute home
-
+DETOUR_KM = 1.0           # guess: a stop this far off the route is not on the commute
+FAR_FROM_HOME_KM = 10.0   # guess: a visit this far from home is 'other'
+WORK_KM = 1.0             # guess: a visit this far from work is 'during work'
 
 def classify_visits(visits: pd.DataFrame) -> pd.DataFrame:
     """`visits` (from add_features) with a new `reason` column: one of the five
@@ -53,13 +55,16 @@ def classify_visits(visits: pd.DataFrame) -> pd.DataFrame:
     result = visits.copy()
     weekday = result["weekday"]
     hour = result["hour"]
+    on_route = result["detour"] <= DETOUR_KM
+    far_from_home = result["d_home"] > FAR_FROM_HOME_KM
     result["reason"] = np.select(
         [
-            weekday & (hour < WORK_STARTS_BY),
-            weekday & (hour < WORK_ENDS_BY),
-            weekday & (hour < EVENING_ENDS_BY),
+            weekday & (hour < WORK_STARTS_BY) & on_route,
+            weekday & (hour < WORK_ENDS_BY) & (result["d_work"] <= WORK_KM),
+            weekday & (hour < EVENING_ENDS_BY) & on_route,
+            far_from_home
         ],
-        [ON_THE_WAY_TO_WORK, DURING_WORK, ON_THE_WAY_HOME],
+        [ON_THE_WAY_TO_WORK, DURING_WORK, ON_THE_WAY_HOME, OTHER],
         default=NEAR_HOME,
     )
     return result
