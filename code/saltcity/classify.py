@@ -43,6 +43,7 @@ DETOUR_KM = 1.0           # guess: a stop this far off the route is not on the c
 FAR_FROM_HOME_KM = 10.0   # guess: a visit this far from home is 'other'
 WORK_KM = 1.0             # guess: a visit this far from work is 'during work'
 
+
 def classify_visits(visits: pd.DataFrame) -> pd.DataFrame:
     """`visits` (from add_features) with a new `reason` column: one of the five
     reasons in settings.REASONS for every row.

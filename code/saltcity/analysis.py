@@ -43,7 +43,7 @@ def busy_table(orders: pd.DataFrame, shop: str | None = None) -> pd.DataFrame:
     if shop is not None:
         orders = orders[orders["shop"] == shop]
     orders = orders.copy()
-    orders["day"] = orders["timestamp"].dt.dayofweek.map(DAY_NAMES)
+    orders["day"] = orders["timestamp"].dt.dayofweek.map(dict(enumerate(DAY_NAMES)))
     orders["hour"] = orders["timestamp"].dt.hour
     table = orders.pivot_table(
       index="day", columns="hour", values="order_id", aggfunc="count", fill_value=0)
@@ -58,9 +58,12 @@ def reason_table(visits: pd.DataFrame, shop: str | None = None) -> pd.DataFrame:
     Built like busy_table, with `reason` instead of the day and `hour` truncated
     to a whole number (`.astype(int)`).
     """
-    df = visits if shop is not None else visits[visits["shop"] == shop]
-    counts = pd.crosstab(df["reason"], df["hour"].astype(int))
-    return counts.reindex(index=REASONS, columns=OPEN_HOURS, fill_value=0)
+    df = visits if shop is None else visits[visits["shop"] == shop]
+    df = df.assign(hour=df["hour"].astype(int), n=1)
+    table = df.pivot_table(index="reason", columns="hour", values="n",
+                           aggfunc="sum", fill_value=0)
+    return table.reindex(index=REASONS, columns=OPEN_HOURS, fill_value=0)
+
 
 def monthly_sales(orders: pd.DataFrame, by: str = "shop") -> pd.DataFrame:
     """Sales per month, broken down by the column `by`: columns `month`
@@ -76,12 +79,14 @@ def monthly_sales(orders: pd.DataFrame, by: str = "shop") -> pd.DataFrame:
     - `groupby(["month", by])` and `.agg(sales=("total", "sum"),
       orders=("order_id", "count"))`, then `reset_index()`.
     """
-    out = orders.assign(month=orders["timestamp"].dt.strftime("%Y-%m")).groupby(
-      ["month", by]).agg(
-        sales=("total", "sum"),
-        orders=("order_id", "count").reset_index())
-        out["sales"] = out["sales"].round(2)
-        return out.sort_values(["month, by"]).reset_index(drop=True)
+    out = (
+        orders.assign(month=orders["timestamp"].dt.strftime("%Y-%m"))
+        .groupby(["month", by])
+        .agg(sales=("total", "sum"), orders=("order_id", "count"))
+        .reset_index()
+    )
+    out["sales"] = out["sales"].round(2)
+    return out.sort_values(["month", by]).reset_index(drop=True)
 
 
 def members_by_zip(customers: pd.DataFrame) -> pd.DataFrame:
@@ -90,7 +95,9 @@ def members_by_zip(customers: pd.DataFrame) -> pd.DataFrame:
     `customers` comes from add_zips (it has `home_zip`). Members whose home is in
     no ZIP are left out.
     """
-    return customers.groupby("home_zip").size().to_frame("members").sort_values("members", ascending=False)
+    counts = customers.dropna(subset=["home_zip"]).groupby("home_zip").size()
+    return (counts.rename_axis("zip").reset_index(name="members")
+            .sort_values("members", ascending=False))
 
 
 def add_anchor_zip(visits: pd.DataFrame) -> pd.DataFrame:

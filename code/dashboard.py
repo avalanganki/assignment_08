@@ -81,12 +81,15 @@ if why.open:
         counts = shown["reason"].value_counts().reindex(REASONS, fill_value=0)
         for col, reason in zip(st.columns(len(REASONS)), REASONS):
             col.metric(reason, int(counts[reason]))
-        fig = make_heatmap(reason_table(visits, shop), f"Visits by reason and hour: {choice}")
+        fig = make_heatmap(
+            reason_table(visits, shop),
+            f"Visits by reason and hour: {choice}",
+        )
         st.pyplot(fig)
         close(fig)
         left, right = st.columns(2)
         with left:
-            st.plotly_chart(make_trend(monthly_sales(shown, "reason"), "reason", "orders"))
+            st.plotly_chart(make_trend(monthly_sales(shown, "reason"), "reason", "orders"))  # ruff: ignore[line-too-long]
         with right:
             fig = make_violin(shown, "reason")
             st.pyplot(fig)
@@ -114,12 +117,21 @@ if next_shop.open:
         demand = demand_by_zip(visits)
         left, right = st.columns(2)
         with left:
-            st.plotly_chart(make_choropleth(zips, members, "members", "Where members live", shops))
+            st.plotly_chart(make_choropleth(
+                zips,
+                members,
+                "members",
+                "Where members live", shops))
         with right:
             st.plotly_chart(make_choropleth(zips, demand, "visits",
                                             "Where members are when they buy", shops))
         scores = site_scores(demand, zips, shops)
-        st.plotly_chart(make_choropleth(zips, scores, "score", "Where to open next", shops))
+        st.plotly_chart(make_choropleth(
+            zips,
+            scores,
+            "score",
+            "Where to open next",
+            shops))
         winner = scores.iloc[0]
         st.success(f"ZIP {winner['zip']}: {int(winner['visits'])} visits, "
                    f"nearest Salt City shop {winner['ours_km']:.1f} km away.")

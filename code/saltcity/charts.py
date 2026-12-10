@@ -95,7 +95,7 @@ def make_shop_map(shops: pd.DataFrame, orders: pd.DataFrame) -> folium.Map:
     largest = revenue.max()
     for _, row in shops.iterrows():
         loc = [row["lat"], row["lon"]]
-        if row["ours"]:
+        if row["kind"] == "ours":
             rev = revenue.get(row["shop"], 0)
             folium.CircleMarker(
                 location=loc, radius=6 + 18 * rev / largest,
@@ -138,14 +138,10 @@ def make_choropleth(zips: gpd.GeoDataFrame, table: pd.DataFrame, column: str,
         center={"lat": 43.06, "lon": -76.14}, zoom=9.5, opacity=0.75, title=title,
     )
     if shops is not None:
-        ours = shops[shops["ours"]]
-        rivals = shops[~shops["ours"]]
-        fig.add_scattermap(lat=ours["lat"], lon=ours["lon"], text=ours["shop"],
-                           mode="markers", marker={"size": 11, "color": "green"},
-                           name="our shops")
-        fig.add_scattermap(lat=rivals["lat"], lon=rivals["lon"], text=rivals["shop"],
-                           mode="markers", marker={"size": 11, "color": "red"},
-                           name="rivals")
+        colors = ["green" if kind == "ours" else "red" for kind in shops["kind"]]
+        fig.add_scattermap(lat=shops["lat"], lon=shops["lon"], text=shops["shop"],
+                           mode="markers", marker={"size": 11, "color": colors},
+                           name="shops")
     return fig
 
 

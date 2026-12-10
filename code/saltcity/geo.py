@@ -54,16 +54,16 @@ def points_in_zips(frame: pd.DataFrame, lat: str, lon: str,
       so the missing rows come back as NaN.
     """
     frame = frame.dropna(subset=[lat, lon])
-    points = gpd.GeoDataFrame(frame, geometry=gpd.points_from_xy(frame[lon], frame[lat]), crs=LATLON_CRS)
-    joined = gpd.sjoin(points, zips[["zip", "geometry"]], how="left", predicate="within")
+    points = gpd.GeoDataFrame(frame,
+    geometry=gpd.points_from_xy(frame[lon], frame[lat]), crs=LATLON_CRS)
+    joined = gpd.sjoin(points, zips[["zip", "geometry"]], how="left", predicate="within")  # ruff: ignore[line-too-long]
 
     # A point inside two overlapping ZIP polygons comes back twice. Keep the first match
     # and report how many points were affected, so you can check the ZIP file.
     duplicated = joined.index.duplicated(keep="first")
     if duplicated.any():
-        print(f"WARNING: {duplicated.sum()} points matched more than one ZIP; keeping the first")
+        print(f"WARNING: {duplicated.sum()} points matched more than one ZIP; keeping the first")  # ruff: ignore[line-too-long]
         joined = joined[~duplicated]
-
     return joined["zip"].reindex(frame.index)
 
 
@@ -80,8 +80,16 @@ def add_zips(customers: pd.DataFrame, zips: gpd.GeoDataFrame) -> pd.DataFrame:
       `work_zip` the same with the work columns.
     """
     customers_copy = customers.copy()
-    customers_copy["home_zip"] = points_in_zips(customers_copy, "home_lat", "home_lon", zips)
-    customers_copy["work_zip"] = points_in_zips(customers_copy, "work_lat", "work_lon", zips)
+    customers_copy["home_zip"] = points_in_zips(
+      customers_copy,
+      "home_lat",
+      "home_lon",
+      zips)
+    customers_copy["work_zip"] = points_in_zips(
+      customers_copy,
+      "work_lat",
+      "work_lon",
+      zips)
     return customers_copy
 
 
